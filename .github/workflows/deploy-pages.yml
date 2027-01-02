@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Sync Weibo Media"]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,9 +20,13 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Read the branch after the sync bot has pushed the new data.
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
       - uses: pnpm/action-setup@v4
         with:
           version: 11.16.0
@@ -27,7 +35,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
+      - run: pnpm test
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
